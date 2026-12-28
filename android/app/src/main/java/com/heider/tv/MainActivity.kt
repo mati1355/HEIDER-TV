@@ -3,6 +3,7 @@ package com.heider.tv
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -48,18 +49,22 @@ class MainActivity : ComponentActivity() {
 
                 fun syncDefaultChannels() {
                     scope.launch(Dispatchers.IO) {
-                        try {
-                            val req = Request.Builder()
-                                .url("https://iptv-org.github.io/iptv/index.m3u")
-                                .build()
-                            httpClient.newCall(req).execute().use { resp ->
-                                val body = resp.body?.string().orEmpty()
-                                if (body.isNotBlank()) {
-                                    val parsed = M3uParser.parse(body)
-                                    dao.insertAll(parsed)
+                        val urls = listOf(
+                            "https://iptv-org.github.io/iptv/countries/co.m3u",
+                            "https://iptv-org.github.io/iptv/languages/spa.m3u"
+                        )
+                        for (url in urls) {
+                            try {
+                                val req = Request.Builder().url(url).build()
+                                httpClient.newCall(req).execute().use { resp ->
+                                    val body = resp.body?.string().orEmpty()
+                                    if (body.isNotBlank()) {
+                                        val parsed = M3uParser.parse(body)
+                                        dao.insertAll(parsed)
+                                    }
                                 }
+                            } catch (_: Exception) {
                             }
-                        } catch (_: Exception) {
                         }
                     }
                 }
@@ -107,6 +112,9 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     activeChannel != null -> {
+                        BackHandler {
+                            activeChannel = null
+                        }
                         val currentIndex = channels.indexOfFirst { it.streamUrl == activeChannel?.streamUrl }
                         PlayerScreen(
                             streamUrl = activeChannel!!.streamUrl,
